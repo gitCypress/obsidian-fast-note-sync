@@ -1,0 +1,43 @@
+{
+  "id": "DS-001",
+  "title": "Downstream fork governance, CI, and automated registry tripwires",
+  "owner": "fork-maintainer",
+  "status": "active",
+  "purpose": "Establish minimal-conflict downstream governance under docs/fork/, provide agent instruction entrypoints, and enforce bidirectional parity between patch records and source markers in CI.",
+  "invariant": "Every FORK-PATCH(DS-NNN) and FORK-OWNED(DS-NNN) marker in source must match an active DS-NNN.json record, every registered ownedPath/anchor/watchPath/cwd must exist, docs/fork/upstream.lock must stay valid, and fork CI always executes scripts/fork-tripwires.test.mjs.",
+  "ownedPaths": [
+    "docs/fork/DOWNSTREAM.md",
+    "docs/fork/SYNC.md",
+    "docs/fork/upstream.lock",
+    "docs/fork/patches/DS-000.example.json",
+    "docs/fork/patches/DS-001.json",
+    "scripts/fork-tripwires.test.mjs",
+    ".github/workflows/fork-ci.yml",
+    "AGENTS.md",
+    "CLAUDE.md",
+    ".agents/rules/00-fork-governance.md",
+    ".claude/rules/00-fork-governance.md"
+  ],
+  "upstreamAnchors": [
+    {
+      "path": ".gitignore",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "unignore CLAUDE.md and .claude/rules/00-fork-governance.md",
+      "marker": "FORK-PATCH(DS-001)"
+    }
+  ],
+  "watchPaths": [
+    ".github/workflows/release.yml",
+    ".github/workflows/pre-release.yml",
+    ".github/workflows/m-release.yml",
+    ".github/workflows/mirror-to-cnb.yml",
+    "package.json"
+  ],
+  "checks": [
+    {
+      "cwd": ".",
+      "command": "node --test scripts/fork-tripwires.test.mjs"
+    }
+  ],
+  "retireWhen": "Fork is retired or merged completely upstream."
+}

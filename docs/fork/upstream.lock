@@ -1,0 +1,7 @@
+{
+  "upstreamRepo": "haierkeys/obsidian-fast-note-sync",
+  "upstreamBranch": "master",
+  "pinnedSha": "1bfb406966d612a61831462bf381bbcd1c73f334",
+  "pinnedDate": "2026-08-14",
+  "pinnedSummary": "Merge pull request #242 from CorrectRoadH/upstream/fix/resume-reconnect-debounce"
+}

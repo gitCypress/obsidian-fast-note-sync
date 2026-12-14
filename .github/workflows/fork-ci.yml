@@ -1,0 +1,56 @@
+# FORK-OWNED(DS-001): fork CI workflow running governance tripwires, tests, lint, and build.
+name: Fork CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  verify:
+    name: Verify fork governance, tests, and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: ".node-version"
+          cache: "pnpm"
+
+      - name: Fork registry and marker tripwires
+        run: node --test scripts/fork-tripwires.test.mjs
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run unit tests
+        run: |
+          pnpm run test:auth
+          pnpm run test:mirror
+          pnpm run test:vault-name
+          for t in tests/*.downstream.test.mjs; do
+            node "$t"
+          done
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Typecheck and production build
+        run: pnpm run build

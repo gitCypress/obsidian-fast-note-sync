@@ -38,3 +38,11 @@ folderSnapshot.json
 conflict-notes/*.remote.md
 conflict-notes/*.base.md
 syncHashMap.json
+
+# FORK-PATCH(DS-001): track fork governance entrypoints for Claude Code while keeping other .claude/ files ignored.
+!CLAUDE.md
+!.claude/
+.claude/*
+!.claude/rules/
+.claude/rules/*
+!.claude/rules/00-fork-governance.md

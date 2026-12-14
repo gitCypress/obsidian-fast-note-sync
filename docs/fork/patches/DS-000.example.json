@@ -1,0 +1,40 @@
+{
+  "$comment": "Template for downstream patch records. Copy to DS-001.json, DS-002.json, etc. Delete this comment field in real records.",
+  "id": "DS-000",
+  "title": "Example downstream patch record",
+  "owner": "fork-maintainer",
+  "status": "template",
+  "purpose": "Explain in 1-2 sentences why this downstream change exists.",
+  "invariant": "State the exact behavioral contract that MUST remain true after any upstream merge.",
+  "ownedPaths": [
+    "src/downstream/example/feature.ts",
+    "tests/example.downstream.test.mjs"
+  ],
+  "upstreamAnchors": [
+    {
+      "path": "src/main.ts",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "FastNoteSyncPlugin.onload",
+      "marker": "FORK-PATCH(DS-000)"
+    },
+    {
+      "path": "manifest.json",
+      "anchorKind": "json-pointer",
+      "jsonPointer": "/version"
+    }
+  ],
+  "watchPaths": [
+    "src/setting.ts"
+  ],
+  "checks": [
+    {
+      "cwd": ".",
+      "command": "node --test scripts/fork-tripwires.test.mjs"
+    },
+    {
+      "cwd": ".",
+      "command": "node tests/example.downstream.test.mjs"
+    }
+  ],
+  "retireWhen": "Upstream natively supports this capability with equivalent behavior and passing tests."
+}
