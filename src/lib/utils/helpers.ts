@@ -4,8 +4,10 @@ import { $ } from "../../i18n/lang";
 import FastSync from "../../main";
 import { SyncLogManager } from "../sync/sync_log_manager";
 import { nativeFetch, vaultDelete, dump, dumpError, setLogEnabled, logLevel } from "../helpers_obsidian_bypass";
+// FORK-PATCH(DS-002): guard all sync/exclude paths against non-vault URIs and traversal paths.
+import { isSafeVaultRelativePath } from "../../downstream/vault-path-guard";
 
-export { nativeFetch, vaultDelete, dump, dumpError, setLogEnabled, logLevel };
+export { nativeFetch, vaultDelete, dump, dumpError, setLogEnabled, logLevel, isSafeVaultRelativePath };
 
 
 /**
@@ -232,6 +234,10 @@ export const stringifyRules = function (rules: SyncRule[]): string {
  * 检查路径是否被排除 (针对笔记和附件)
  */
 export const isPathExcluded = function (path: string, plugin: FastSync): boolean {
+  // FORK-PATCH(DS-002): reject external/non-vault paths before whitelist rules can re-include them.
+  if (!isSafeVaultRelativePath(path)) {
+    return true
+  }
   const { syncExcludeFolders, syncExcludeExtensions, syncExcludeWhitelist } = plugin.settings
   const normalizedPath = path.replace(/\\/g, "/")
 
@@ -311,6 +317,10 @@ export const isInWhitelist = function (path: string, plugin: FastSync): boolean 
  * 检查配置文件路径是否被排除
  */
 export const configIsPathExcluded = function (relativePath: string, plugin: FastSync): boolean {
+  // FORK-PATCH(DS-002): reject external/non-vault paths before whitelist rules can re-include them.
+  if (!isSafeVaultRelativePath(relativePath)) {
+    return true
+  }
   const normalizedPath = relativePath.replace(/\\/g, "/")
   const { syncExcludeFolders, syncExcludeWhitelist } = plugin.settings
 

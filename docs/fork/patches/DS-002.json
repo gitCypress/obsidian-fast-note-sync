@@ -1,0 +1,74 @@
+{
+  "id": "DS-002",
+  "title": "External and non-vault path guard for Obsidian sync",
+  "owner": "fork-maintainer",
+  "status": "active",
+  "purpose": "Prevent Obsidian virtual external-file URIs (such as file:C:/... from opening out-of-vault Markdown files) and other non-vault or traversal paths from entering local event handlers, hash/snapshot caches, or sync upload/receive pipelines.",
+  "invariant": "isSafeVaultRelativePath rejects empty/whitespace paths, control characters, backslashes, leading slashes, Windows drive prefixes, file: URIs, scheme:// URIs, standalone '.', and '..' traversal segments; isPathExcluded and configIsPathExcluded enforce this guard before syncExcludeWhitelist evaluation; EventManager ignores external paths; FileHashManager and FolderSnapshotManager purge persisted unsafe keys on load and refuse new unsafe entries.",
+  "ownedPaths": [
+    "src/downstream/vault-path-guard/index.ts",
+    "tests/vault-path-guard.downstream.test.mjs"
+  ],
+  "upstreamAnchors": [
+    {
+      "path": "src/lib/utils/helpers.ts",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "isPathExcluded and configIsPathExcluded vault-path-guard",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "src/lib/utils/events_manager.ts",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "EventManager watchModify/watchDelete/watchRename/watchRaw/watchFileMenu guard",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "src/lib/storage/file_hash_manager.ts",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "FileHashManager pruneUnsafePaths and setFileHash guard",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "src/lib/storage/folder_snapshot_manager.ts",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "FolderSnapshotManager pruneUnsafePaths and setFolderMtime guard",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "tests/file-mirror-restore.test.mjs",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "helpersRequireStub vault-path-guard resolution",
+      "marker": "FORK-PATCH(DS-002)"
+    }
+  ],
+  "watchPaths": [
+    "src/lib/sync/operator.ts",
+    "src/lib/sync/operator_note.ts",
+    "src/lib/sync/operator_file.ts",
+    "src/lib/sync/operator_folder.ts",
+    "src/lib/sync/operator_config.ts"
+  ],
+  "checks": [
+    {
+      "cwd": ".",
+      "command": "node --test scripts/fork-tripwires.test.mjs"
+    },
+    {
+      "cwd": ".",
+      "command": "node tests/vault-path-guard.downstream.test.mjs"
+    },
+    {
+      "cwd": ".",
+      "command": "node tests/file-mirror-restore.test.mjs"
+    },
+    {
+      "cwd": ".",
+      "command": "pnpm run lint"
+    },
+    {
+      "cwd": ".",
+      "command": "pnpm run build"
+    }
+  ],
+  "retireWhen": "Upstream natively filters out-of-vault file: URIs and unsafe relative paths across event handlers, scans, caches, and sync receivers."
+}

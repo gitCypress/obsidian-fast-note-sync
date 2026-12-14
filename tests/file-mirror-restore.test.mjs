@@ -64,6 +64,11 @@ const helpersRequireStub = (id) => {
         setLogEnabled: () => undefined,
         logLevel: () => undefined,
       };
+    // FORK-PATCH(DS-002): resolve downstream vault-path-guard module imported by helpers.ts.
+    case "../../downstream/vault-path-guard":
+      return loadModule("src/downstream/vault-path-guard/index.ts", (subId) => {
+        throw new Error(`Unexpected require in vault-path-guard: ${subId}`);
+      });
     default:
       throw new Error(`Unexpected require in helpers: ${id}`);
   }

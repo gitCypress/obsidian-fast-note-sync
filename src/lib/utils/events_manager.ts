@@ -4,7 +4,8 @@ import { noteModify, noteDelete, noteRename, noteDeleteByPath } from "../sync/op
 import { fileModify, fileDelete, fileRename, fileDeleteByPath } from "../sync/operator_file";
 import { folderModify, folderDelete, folderRename } from "../sync/operator_folder";
 import { NoteHistoryModal } from "../../views/note-history/history-modal";
-import { dump, isPathInConfigSyncDirs } from "./helpers";
+// FORK-PATCH(DS-002): ignore vault events and menus for external/non-vault paths.
+import { dump, isPathInConfigSyncDirs, isSafeVaultRelativePath } from "./helpers";
 import { ShareModal } from "../../views/share-modal";
 import type FastSync from "../../main";
 import { $ } from "../../i18n/lang";
@@ -163,6 +164,8 @@ export class EventManager {
       return
     }
     if (this.plugin.settings.manualSyncEnabled || this.plugin.settings.readonlySyncEnabled) return
+    // FORK-PATCH(DS-002): ignore modify/create events for external/non-vault paths (e.g. file:C:/...).
+    if (!isSafeVaultRelativePath(file.path)) return
 
     // 重命名会同时触发 rename 和 modify 事件，但只需要发送 rename 消息即可完成处理，因此跳过 modify 事件
     if (this.pendingRenamePaths.has(file.path)) {
@@ -189,6 +192,8 @@ export class EventManager {
       return
     }
     if (this.plugin.settings.manualSyncEnabled || this.plugin.settings.readonlySyncEnabled) return
+    // FORK-PATCH(DS-002): ignore delete events for external/non-vault paths.
+    if (!isSafeVaultRelativePath(file.path)) return
 
     this.runWithDelay(file.path, () => {
       if (file instanceof TFile) {
@@ -209,6 +214,8 @@ export class EventManager {
       return
     }
     if (this.plugin.settings.manualSyncEnabled || this.plugin.settings.readonlySyncEnabled) return
+    // FORK-PATCH(DS-002): ignore rename when both endpoints are external/non-vault paths.
+    if (!isSafeVaultRelativePath(file.path) && !isSafeVaultRelativePath(oldFile)) return
 
     // 清除旧路径上可能存在的 modify/delete 定时器
     // 因为旧路径已经被重命名，这些操作已无意义
@@ -284,6 +291,8 @@ export class EventManager {
     }
     if (this.plugin.settings.manualSyncEnabled || this.plugin.settings.readonlySyncEnabled) return
     // 路径安全性校验
+    // FORK-PATCH(DS-002): reject raw config events whose normalized path is not a safe vault-relative path.
+    if (!isSafeVaultRelativePath(normalizePath(path))) return
     if (!isPathInConfigSyncDirs(path, this.plugin)) return
 
     this.runWithDelay(
@@ -357,7 +366,8 @@ export class EventManager {
   }
 
   private watchFileMenu = (menu: Menu, file: TAbstractFile) => {
-    if (!(file instanceof TFile) || !file.path.endsWith(".md")) return
+    // FORK-PATCH(DS-002): hide history/share menus on external/non-vault files.
+    if (!(file instanceof TFile) || !file.path.endsWith(".md") || !isSafeVaultRelativePath(file.path)) return
 
     menu.addItem((item: MenuItem) => {
       item

@@ -1,4 +1,5 @@
-import { hashContentAsync, dump, isPathExcluded, showSyncNotice, isLargeBinarySyncRisk, describeBinarySyncLimit, logMemorySnapshot, hashFileAsync, debounce, LocalStateFileMirror } from "../utils/helpers";
+// FORK-PATCH(DS-002): prevent external/non-vault paths from entering or staying in file/sync hash maps.
+import { hashContentAsync, dump, isPathExcluded, isSafeVaultRelativePath, showSyncNotice, isLargeBinarySyncRisk, describeBinarySyncLimit, logMemorySnapshot, hashFileAsync, debounce, LocalStateFileMirror } from "../utils/helpers";
 import type FastSync from "../../main";
 
 
@@ -116,7 +117,29 @@ export class FileHashManager {
       this.saveSyncToStorage();
     }
 
+    // FORK-PATCH(DS-002): purge persisted external/non-vault paths so stale entries cannot trigger delete/missing loops.
+    if (this.pruneUnsafePaths()) {
+      this.saveToStorage();
+    }
+
     this.isInitialized = true;
+  }
+
+  private pruneUnsafePaths(): boolean {
+    let changed = false;
+    for (const path of Array.from(this.hashMap.keys())) {
+      if (!isSafeVaultRelativePath(path)) {
+        this.hashMap.delete(path);
+        changed = true;
+      }
+    }
+    for (const path of Array.from(this.syncHashMap.keys())) {
+      if (!isSafeVaultRelativePath(path)) {
+        this.syncHashMap.delete(path);
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   private loadSyncFromStorage(): boolean {
@@ -274,6 +297,8 @@ export class FileHashManager {
    * 添加或更新单个文件的对齐基准哈希值 (在 Ack 确认或收到推送时调用)
    */
   setFileHash(path: string, hash: string, mtime: number = 0, size: number = 0): void {
+    // FORK-PATCH(DS-002): ignore external/non-vault paths.
+    if (!isSafeVaultRelativePath(path)) return;
     this.hashMap.set(path, { hash, mtime, size });
     this.syncHashMap.set(path, hash);
     this.scheduleSave();
@@ -286,6 +311,8 @@ export class FileHashManager {
   setFileHashes(entries: Iterable<[string, string]>, getStat?: (path: string) => { mtime?: number; size?: number } | null | undefined): void {
     let changed = false;
     for (const [path, hash] of entries) {
+      // FORK-PATCH(DS-002): ignore external/non-vault paths.
+      if (!isSafeVaultRelativePath(path)) continue;
       const stat = getStat?.(path);
       this.hashMap.set(path, { hash, mtime: stat?.mtime || 0, size: stat?.size || 0 });
       changed = true;

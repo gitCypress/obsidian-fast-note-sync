@@ -1,6 +1,7 @@
 import { TFolder } from "obsidian";
 
-import { dump, isFolderSyncPathExcluded, debounce, LocalStateFileMirror } from "../utils/helpers";
+// FORK-PATCH(DS-002): prevent external/non-vault paths from entering or staying in folder snapshots.
+import { dump, isFolderSyncPathExcluded, isSafeVaultRelativePath, debounce, LocalStateFileMirror } from "../utils/helpers";
 import type FastSync from "../../main";
 
 // 对账延迟：初始化后等待若干秒再比对，避开插件刚加载时的启动开销高峰
@@ -60,6 +61,10 @@ export class FolderSnapshotManager {
     async initialize(): Promise<void> {
         const loaded = this.loadFromStorage();
         if (loaded) {
+            // FORK-PATCH(DS-002): purge persisted external/non-vault paths immediately before initial sync runs.
+            if (this.pruneUnsafePaths()) {
+                this.saveToStorage();
+            }
             this.isInitialized = true;
             // 采用了持久化快照，其内容可能因外部工具改动目录而漂移（新增/删除文件夹后从未与
             // 真实 vault 对账过）。安排一次轻量后台对账去修正，buildSnapshot 分支是刚从 vault
@@ -76,6 +81,8 @@ export class FolderSnapshotManager {
         const mirrored = await this.mirror.read();
         if (mirrored && this.parseAndLoad(mirrored)) {
             dump("FolderSnapshotManager: 从文件镜像恢复快照");
+            // FORK-PATCH(DS-002): purge persisted external/non-vault paths before saving restored mirror.
+            this.pruneUnsafePaths();
             this.saveToStorage();
             this.isInitialized = true;
             // 镜像恢复的数据同样可能漂移，与 localStorage 命中分支一样安排对账
@@ -85,6 +92,17 @@ export class FolderSnapshotManager {
 
         await this.buildSnapshot();
         this.isInitialized = true;
+    }
+
+    private pruneUnsafePaths(): boolean {
+        let changed = false;
+        for (const path of Array.from(this.snapshotMap.keys())) {
+            if (!isSafeVaultRelativePath(path)) {
+                this.snapshotMap.delete(path);
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     /**
@@ -189,6 +207,8 @@ export class FolderSnapshotManager {
      * 更新单个文件夹的快照时间
      */
     setFolderMtime(path: string, mtime: number): void {
+        // FORK-PATCH(DS-002): ignore external/non-vault paths.
+        if (!isSafeVaultRelativePath(path)) return;
         this.snapshotMap.set(path, mtime);
         this.scheduleSave();
     }
@@ -197,10 +217,16 @@ export class FolderSnapshotManager {
      * 批量更新文件夹的快照时间
      */
     setFolderMtimes(paths: string[], mtime: number): void {
+        let changed = false;
         for (const path of paths) {
+            // FORK-PATCH(DS-002): ignore external/non-vault paths.
+            if (!isSafeVaultRelativePath(path)) continue;
             this.snapshotMap.set(path, mtime);
+            changed = true;
         }
-        this.saveToStorage();
+        if (changed) {
+            this.saveToStorage();
+        }
     }
 
     /**
